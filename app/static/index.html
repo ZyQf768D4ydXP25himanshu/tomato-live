@@ -1,0 +1,77 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tomato Live — Pink Dispatch & Tracking Studio</title>
+  <style>
+    :root {
+      --bg: #fff5f8; --surface: #ffffff; --ink: #2b0d1b; --muted: #7c4a62;
+      --pink-500: #ec4899; --pink-600: #db2777; --pink-100: #fce7f3; --border: #f9a8d4;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top right, #fbcfe8, var(--bg) 55%); color: var(--ink); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 18px 28px; background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .badge { background: var(--pink-100); color: var(--pink-600); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; padding: 24px 28px; max-width: 1280px; margin: auto; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px; box-shadow: 0 12px 30px rgba(219,39,119,0.08); }
+    h2 { margin: 0 0 12px; font-size: 17px; color: var(--pink-600); }
+    input, button { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); font-size: 14px; }
+    button { background: linear-gradient(135deg, var(--pink-500), var(--pink-600)); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    .feed { max-height: 340px; overflow: auto; background: #fff0f6; border-radius: 14px; padding: 12px; font-family: ui-monospace, monospace; font-size: 12px; }
+    .row { display: flex; gap: 10px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Tomato Live</strong> <span style="color:var(--muted)">· Round 2 Backend & Tracking</span></div>
+    <div class="badge" id="etaBadge">ETA: -- min</div>
+  </header>
+  <main class="grid">
+    <section class="card">
+      <h2>Live Order SSE Stream</h2>
+      <div class="row">
+        <input id="orderId" placeholder="Order UUID" style="flex:1" />
+        <button onclick="connectSSE()">Track Live</button>
+      </div>
+      <div class="feed" id="feed">Waiting for SSE events...</div>
+    </section>
+    <section class="card">
+      <h2>Grounded Support AI</h2>
+      <div class="row">
+        <input id="question" value="Why is my order late?" style="flex:1" />
+        <button onclick="askSupport()">Ask</button>
+      </div>
+      <div class="feed" id="supportOut">No query sent yet.</div>
+    </section>
+  </main>
+  <script>
+    let es;
+    function connectSSE() {
+      const id = document.getElementById('orderId').value.trim();
+      if (!id) return;
+      if (es) es.close();
+      const feed = document.getElementById('feed');
+      feed.textContent = '';
+      es = new EventSource(`/api/orders/${id}/track`);
+      es.onmessage = (e) => { feed.textContent += e.data + '\n'; };
+      for (const ev of ['dispatch_offered','rider_assigned','location_update','status_changed','payment_succeeded']) {
+        es.addEventListener(ev, (e) => {
+          const d = JSON.parse(e.data);
+          if (d.eta_minutes) document.getElementById('etaBadge').textContent = `ETA: ${d.eta_minutes} min`;
+          feed.textContent += `[${ev}] ${e.data}\n`;
+          feed.scrollTop = feed.scrollHeight;
+        });
+      }
+    }
+    async function askSupport() {
+      const order_id = document.getElementById('orderId').value.trim();
+      const question = document.getElementById('question').value.trim();
+      const res = await fetch('/api/support/ask', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ order_id, question })
+      });
+      document.getElementById('supportOut').textContent = JSON.stringify(await res.json(), null, 2);
+    }
+  </script>
+</body>
+</html>

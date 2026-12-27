@@ -1,0 +1,22 @@
+﻿services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tomato_live
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+    volumes:
+      - ./db/init_schema.sql:/docker-entrypoint-initdb.d/init_schema.sql
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  api:
+    build: .
+    depends_on: [db, redis]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tomato:tomato@db:5432/tomato_live
+      REDIS_URL: redis://redis:6379/0
+      WEBHOOK_SECRET: whsec_aiopen_r2_test
+      ENABLE_EVAL_HOOKS: "true"
+    ports: ["8000:8000"]
